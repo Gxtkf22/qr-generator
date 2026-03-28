@@ -1,0 +1,779 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Генератор QR-кодов</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;700;900&family=Golos+Text:wght@400;500&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/qrcode/build/qrcode.min.js"></script>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg: #0a0a0f;
+    --surface: #111118;
+    --border: #1e1e2e;
+    --accent: #c8f53c;
+    --accent2: #7c6cff;
+    --text: #f0f0f8;
+    --muted: #5a5a7a;
+    --blob1: rgba(124,108,255,0.12);
+    --blob2: rgba(200,245,60,0.07);
+    --toggle-bg: #1e1e2e;
+  }
+
+  html[data-theme="light"] {
+    --bg: #f5f5f0;
+    --surface: #ffffff;
+    --border: #e0e0d8;
+    --accent: #7ab800;
+    --accent2: #5b4de0;
+    --text: #0a0a0f;
+    --muted: #8888a0;
+    --blob1: rgba(91,77,224,0.07);
+    --blob2: rgba(122,184,0,0.06);
+    --toggle-bg: #e0e0d8;
+  }
+
+  html, body {
+    height: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Golos Text', sans-serif;
+    overflow-x: hidden;
+    transition: background 0.35s ease, color 0.35s ease;
+  }
+
+  /* Ambient blobs */
+  body::before {
+    content: '';
+    position: fixed;
+    top: -20%;
+    right: -10%;
+    width: 600px;
+    height: 600px;
+    background: radial-gradient(circle, var(--blob1) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    transition: background 0.35s ease;
+  }
+  body::after {
+    content: '';
+    position: fixed;
+    bottom: -15%;
+    left: -5%;
+    width: 500px;
+    height: 500px;
+    background: radial-gradient(circle, var(--blob2) 0%, transparent 70%);
+    pointer-events: none;
+    z-index: 0;
+    transition: background 0.35s ease;
+  }
+
+  .wrapper {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    grid-template-rows: auto 1fr auto;
+    max-width: 1200px;
+    margin: 0 auto;
+    padding: 0 32px;
+    gap: 0;
+  }
+
+  /* HEADER */
+  header {
+    grid-column: 1 / -1;
+    padding: 40px 0 48px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: space-between;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 900;
+    font-size: clamp(24px, 4vw, 40px);
+    line-height: 0.9;
+    letter-spacing: -0.03em;
+  }
+  .logo span {
+    display: block;
+    color: var(--accent);
+    font-size: 0.45em;
+    font-weight: 300;
+    letter-spacing: 0.15em;
+    text-transform: uppercase;
+    margin-bottom: 6px;
+  }
+
+  /* Global transition for theme switch */
+  *, *::before, *::after {
+    transition: background-color 0.35s ease, border-color 0.35s ease, color 0.35s ease, box-shadow 0.35s ease;
+  }
+  /* But keep interaction transitions snappy */
+  .btn-generate, input[type=range]::-webkit-slider-thumb {
+    transition: transform 0.15s, box-shadow 0.15s, filter 0.15s !important;
+  }
+
+  /* Theme Toggle */
+  .theme-toggle {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    cursor: pointer;
+    user-select: none;
+  }
+  .toggle-label {
+    font-size: 11px;
+    color: var(--muted);
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    font-family: 'Unbounded', sans-serif;
+    font-weight: 300;
+    min-width: 52px;
+    text-align: right;
+  }
+  .toggle-track {
+    width: 48px;
+    height: 26px;
+    background: var(--toggle-bg);
+    border: 1px solid var(--border);
+    border-radius: 99px;
+    position: relative;
+    flex-shrink: 0;
+    transition: background 0.3s ease, border-color 0.3s ease;
+  }
+  .toggle-thumb {
+    position: absolute;
+    top: 3px;
+    left: 3px;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--muted);
+    transition: transform 0.3s cubic-bezier(0.34,1.56,0.64,1), background 0.3s ease;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 10px;
+  }
+  html[data-theme="light"] .toggle-thumb {
+    transform: translateX(22px);
+    background: var(--accent2);
+  }
+  html[data-theme="dark"] .toggle-thumb,
+  .toggle-thumb {
+    background: var(--accent);
+  }
+
+  /* Header right side */
+  .header-right {
+    display: flex;
+    align-items: center;
+    gap: 16px;
+  }
+
+  .tag {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    border: 1px solid var(--border);
+    padding: 6px 14px;
+    border-radius: 99px;
+  }
+  .panel-left {
+    padding: 40px 48px 40px 0;
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    gap: 32px;
+  }
+
+  .section-label {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 10px;
+    font-weight: 400;
+    letter-spacing: 0.2em;
+    text-transform: uppercase;
+    color: var(--muted);
+    margin-bottom: 12px;
+  }
+
+  textarea {
+    width: 100%;
+    min-height: 130px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 16px 18px;
+    color: var(--text);
+    font-family: 'Golos Text', sans-serif;
+    font-size: 15px;
+    line-height: 1.6;
+    resize: vertical;
+    transition: border-color 0.2s, box-shadow 0.2s;
+    outline: none;
+  }
+  textarea::placeholder { color: var(--muted); }
+  textarea:focus {
+    border-color: var(--accent2);
+    box-shadow: 0 0 0 3px rgba(124,108,255,0.15);
+  }
+
+  /* Colors */
+  .color-row {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 16px;
+  }
+
+  .color-field {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .color-picker-wrap {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 10px 14px;
+    cursor: pointer;
+    transition: border-color 0.2s;
+  }
+  .color-picker-wrap:hover { border-color: var(--muted); }
+  .color-picker-wrap input[type=color] {
+    width: 28px;
+    height: 28px;
+    border: none;
+    background: none;
+    padding: 0;
+    cursor: pointer;
+    border-radius: 6px;
+    overflow: hidden;
+    outline: none;
+  }
+  .color-picker-wrap input[type=color]::-webkit-color-swatch-wrapper { padding: 0; }
+  .color-picker-wrap input[type=color]::-webkit-color-swatch { border: none; border-radius: 6px; }
+  .color-hex {
+    font-size: 13px;
+    font-family: 'Golos Text', sans-serif;
+    color: var(--text);
+    letter-spacing: 0.05em;
+  }
+
+  /* Size */
+  .slider-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+  }
+  .slider-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .slider-val {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 13px;
+    color: var(--accent);
+  }
+  input[type=range] {
+    width: 100%;
+    -webkit-appearance: none;
+    height: 3px;
+    background: var(--border);
+    border-radius: 99px;
+    outline: none;
+    cursor: pointer;
+  }
+  input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 18px;
+    height: 18px;
+    border-radius: 50%;
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(200,245,60,0.5);
+    transition: transform 0.15s;
+  }
+  input[type=range]::-webkit-slider-thumb:hover { transform: scale(1.2); }
+
+  /* Error correction */
+  .ec-row {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 8px;
+  }
+  .ec-btn {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    color: var(--muted);
+    border-radius: 8px;
+    padding: 9px 0;
+    font-family: 'Unbounded', sans-serif;
+    font-size: 11px;
+    cursor: pointer;
+    transition: all 0.18s;
+    text-align: center;
+  }
+  .ec-btn:hover { border-color: var(--muted); color: var(--text); }
+  .ec-btn.active {
+    background: var(--accent2);
+    border-color: var(--accent2);
+    color: #fff;
+  }
+
+  /* Generate button */
+  .btn-generate {
+    width: 100%;
+    padding: 18px;
+    background: var(--accent);
+    color: var(--bg);
+    font-family: 'Unbounded', sans-serif;
+    font-size: 13px;
+    font-weight: 700;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    border: none;
+    border-radius: 12px;
+    cursor: pointer;
+    transition: transform 0.15s, box-shadow 0.15s, filter 0.15s;
+    position: relative;
+    overflow: hidden;
+  }
+  .btn-generate::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    background: linear-gradient(135deg, rgba(255,255,255,0.15) 0%, transparent 50%);
+    pointer-events: none;
+  }
+  .btn-generate:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 8px 30px rgba(200,245,60,0.3);
+    filter: brightness(1.05);
+  }
+  .btn-generate:active { transform: translateY(0); }
+
+  /* RIGHT PANEL — Preview */
+  .panel-right {
+    padding: 40px 0 40px 48px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: flex-start;
+    gap: 28px;
+  }
+
+  .preview-label {
+    align-self: flex-start;
+  }
+
+  .qr-stage {
+    width: 100%;
+    aspect-ratio: 1;
+    max-width: 380px;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    overflow: hidden;
+    transition: box-shadow 0.3s;
+  }
+  .qr-stage.has-code {
+    box-shadow: 0 0 60px rgba(124,108,255,0.15);
+  }
+
+  /* Corner decorations */
+  .qr-stage::before, .qr-stage::after {
+    content: '';
+    position: absolute;
+    width: 24px;
+    height: 24px;
+    border-color: var(--accent2);
+    border-style: solid;
+    opacity: 0.5;
+  }
+  .qr-stage::before { top: 16px; left: 16px; border-width: 2px 0 0 2px; border-radius: 4px 0 0 0; }
+  .qr-stage::after  { bottom: 16px; right: 16px; border-width: 0 2px 2px 0; border-radius: 0 0 4px 0; }
+
+  .placeholder-text {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 11px;
+    color: var(--muted);
+    text-align: center;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    line-height: 2;
+  }
+
+  #qr-output {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 100%;
+    height: 100%;
+  }
+  #qr-output canvas,
+  #qr-output img {
+    border-radius: 8px;
+    max-width: 90%;
+    max-height: 90%;
+    image-rendering: pixelated;
+    animation: qrAppear 0.35s cubic-bezier(0.34,1.56,0.64,1);
+  }
+  @keyframes qrAppear {
+    from { opacity: 0; transform: scale(0.85); }
+    to   { opacity: 1; transform: scale(1); }
+  }
+
+  .qr-actions {
+    display: flex;
+    gap: 12px;
+    width: 100%;
+    max-width: 380px;
+  }
+
+  .btn-download {
+    flex: 1;
+    padding: 14px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--text);
+    font-family: 'Golos Text', sans-serif;
+    font-size: 14px;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.18s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+  }
+  .btn-download:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+    box-shadow: 0 0 20px rgba(200,245,60,0.1);
+  }
+  .btn-download:disabled {
+    opacity: 0.3;
+    cursor: not-allowed;
+    pointer-events: none;
+  }
+
+  .btn-copy {
+    padding: 14px 18px;
+    background: transparent;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    color: var(--muted);
+    font-family: 'Golos Text', sans-serif;
+    font-size: 13px;
+    cursor: pointer;
+    transition: all 0.18s;
+    white-space: nowrap;
+  }
+  .btn-copy:hover { border-color: var(--muted); color: var(--text); }
+  .btn-copy.copied { border-color: var(--accent); color: var(--accent); }
+  .btn-copy:disabled { opacity: 0.3; cursor: not-allowed; pointer-events: none; }
+
+  /* FOOTER */
+  footer {
+    grid-column: 1 / -1;
+    padding: 20px 0;
+    border-top: 1px solid var(--border);
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .footer-note {
+    font-size: 12px;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+  }
+  .footer-tip {
+    font-size: 12px;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    gap: 6px;
+  }
+  .dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    animation: pulse 2s infinite;
+  }
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.3; }
+  }
+
+  /* Responsive */
+  @media (max-width: 720px) {
+    .wrapper {
+      grid-template-columns: 1fr;
+      padding: 0 20px;
+    }
+    header { grid-column: 1; }
+    footer { grid-column: 1; }
+    .panel-left { border-right: none; border-bottom: 1px solid var(--border); padding: 32px 0; }
+    .panel-right { padding: 32px 0; }
+    .qr-stage { max-width: 280px; }
+    .qr-actions { max-width: 280px; }
+  }
+</style>
+</head>
+<body>
+
+<div class="wrapper">
+  <header>
+    <div class="logo">
+      <span>Инструмент</span>
+      QR-генератор
+    </div>
+    <div class="header-right">
+      <div class="theme-toggle" onclick="toggleTheme()" title="Переключить тему">
+        <span class="toggle-label" id="theme-label">Тёмная</span>
+        <div class="toggle-track">
+          <div class="toggle-thumb" id="toggle-thumb">
+            <span id="toggle-icon">🌙</span>
+          </div>
+        </div>
+      </div>
+      <div class="tag">v1.0 · PNG</div>
+    </div>
+  </header>
+
+  <!-- LEFT: Controls -->
+  <div class="panel-left">
+    <div>
+      <div class="section-label">Текст или ссылка</div>
+      <textarea id="input-text" placeholder="Введите текст, URL-адрес или любые данные…" spellcheck="false"></textarea>
+    </div>
+
+    <div>
+      <div class="section-label">Цвета</div>
+      <div class="color-row">
+        <div class="color-field">
+          <div class="section-label" style="margin-bottom:0; font-size:9px;">Цвет кода</div>
+          <div class="color-picker-wrap" onclick="document.getElementById('fg-color').click()">
+            <input type="color" id="fg-color" value="#0a0a0f">
+            <span class="color-hex" id="fg-hex">#0a0a0f</span>
+          </div>
+        </div>
+        <div class="color-field">
+          <div class="section-label" style="margin-bottom:0; font-size:9px;">Цвет фона</div>
+          <div class="color-picker-wrap" onclick="document.getElementById('bg-color').click()">
+            <input type="color" id="bg-color" value="#f0f0f8">
+            <span class="color-hex" id="bg-hex">#f0f0f8</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div>
+      <div class="slider-wrap">
+        <div class="slider-header">
+          <div class="section-label" style="margin:0;">Размер изображения</div>
+          <span class="slider-val" id="size-label">300 пкс</span>
+        </div>
+        <input type="range" id="size-range" min="150" max="600" value="300" step="10">
+      </div>
+    </div>
+
+    <div>
+      <div class="section-label">Исправление ошибок</div>
+      <div class="ec-row">
+        <button class="ec-btn active" data-ec="L" onclick="setEC(this)">L · 7%</button>
+        <button class="ec-btn" data-ec="M" onclick="setEC(this)">M · 15%</button>
+        <button class="ec-btn" data-ec="Q" onclick="setEC(this)">Q · 25%</button>
+        <button class="ec-btn" data-ec="H" onclick="setEC(this)">H · 30%</button>
+      </div>
+    </div>
+
+    <button class="btn-generate" onclick="generate()">
+      ↳ Сгенерировать QR-код
+    </button>
+  </div>
+
+  <!-- RIGHT: Preview -->
+  <div class="panel-right">
+    <div class="preview-label">
+      <div class="section-label">Предпросмотр</div>
+    </div>
+
+    <div class="qr-stage" id="qr-stage">
+      <div class="placeholder-text" id="placeholder">
+        Введите данные<br>и нажмите кнопку
+      </div>
+      <div id="qr-output"></div>
+    </div>
+
+    <div class="qr-actions">
+      <button class="btn-download" id="btn-dl" onclick="downloadPNG()" disabled>
+        <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+        Скачать PNG
+      </button>
+      <button class="btn-copy" id="btn-copy" onclick="copyText()" disabled>
+        Копировать текст
+      </button>
+    </div>
+  </div>
+
+  <footer>
+    <div class="footer-note">Генерация происходит прямо в браузере — данные никуда не отправляются</div>
+    <div class="footer-tip"><span class="dot"></span> Готов к работе</div>
+  </footer>
+</div>
+
+<script>
+  let currentEC = 'L';
+  let qrInstance = null;
+
+  // ── Theme ──────────────────────────────────────────
+  function applyTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    const label = document.getElementById('theme-label');
+    const icon  = document.getElementById('toggle-icon');
+    if (theme === 'light') {
+      label.textContent = 'Светлая';
+      icon.textContent  = '☀️';
+    } else {
+      label.textContent = 'Тёмная';
+      icon.textContent  = '🌙';
+    }
+    localStorage.setItem('qr-theme', theme);
+  }
+
+  function toggleTheme() {
+    const current = document.documentElement.getAttribute('data-theme') || 'dark';
+    applyTheme(current === 'dark' ? 'light' : 'dark');
+  }
+
+  // Restore saved theme on load
+  (function() {
+    const saved = localStorage.getItem('qr-theme') || 'dark';
+    applyTheme(saved);
+  })();
+
+  // Color pickers
+  document.getElementById('fg-color').addEventListener('input', function() {
+    document.getElementById('fg-hex').textContent = this.value;
+  });
+  document.getElementById('bg-color').addEventListener('input', function() {
+    document.getElementById('bg-hex').textContent = this.value;
+  });
+
+  // Size slider
+  document.getElementById('size-range').addEventListener('input', function() {
+    document.getElementById('size-label').textContent = this.value + ' пкс';
+  });
+
+  // Error correction
+  function setEC(btn) {
+    document.querySelectorAll('.ec-btn').forEach(b => b.classList.remove('active'));
+    btn.classList.add('active');
+    currentEC = btn.dataset.ec;
+  }
+
+  function generate() {
+    const text = document.getElementById('input-text').value.trim();
+    if (!text) {
+      shake();
+      return;
+    }
+
+    const fg = document.getElementById('fg-color').value;
+    const bg = document.getElementById('bg-color').value;
+    const size = parseInt(document.getElementById('size-range').value);
+
+    const output = document.getElementById('qr-output');
+    const placeholder = document.getElementById('placeholder');
+    const stage = document.getElementById('qr-stage');
+
+    output.innerHTML = '';
+    placeholder.style.display = 'none';
+
+    const ecMap = { L: 'L', M: 'M', Q: 'Q', H: 'H' };
+
+    const canvas = document.createElement('canvas');
+    output.appendChild(canvas);
+
+    QRCode.toCanvas(canvas, text, {
+      width: Math.min(size, 340),
+      margin: 2,
+      color: { dark: fg, light: bg },
+      errorCorrectionLevel: ecMap[currentEC]
+    }, function(err) {
+      if (err) {
+        output.innerHTML = '';
+        placeholder.style.display = 'block';
+        placeholder.textContent = 'Ошибка генерации. Попробуйте другой текст.';
+        return;
+      }
+      canvas.style.borderRadius = '8px';
+      canvas.style.animation = 'qrAppear 0.35s cubic-bezier(0.34,1.56,0.64,1)';
+      stage.classList.add('has-code');
+      document.getElementById('btn-dl').disabled = false;
+      document.getElementById('btn-copy').disabled = false;
+      document.querySelector('.footer-tip').innerHTML =
+        '<span class="dot"></span> QR-код создан · ' + text.length + ' символов';
+    });
+  }
+
+  function downloadPNG() {
+    const canvas = document.querySelector('#qr-output canvas');
+    if (!canvas) return;
+    const link = document.createElement('a');
+    link.download = 'qr-code.png';
+    link.href = canvas.toDataURL('image/png');
+    link.click();
+  }
+
+  function copyText() {
+    const text = document.getElementById('input-text').value.trim();
+    if (!text) return;
+    navigator.clipboard.writeText(text).then(() => {
+      const btn = document.getElementById('btn-copy');
+      btn.textContent = '✓ Скопировано';
+      btn.classList.add('copied');
+      setTimeout(() => {
+        btn.textContent = 'Копировать текст';
+        btn.classList.remove('copied');
+      }, 2000);
+    });
+  }
+
+  function shake() {
+    const ta = document.getElementById('input-text');
+    ta.style.animation = 'none';
+    ta.style.borderColor = '#ff4d6d';
+    ta.style.boxShadow = '0 0 0 3px rgba(255,77,109,0.2)';
+    setTimeout(() => {
+      ta.style.borderColor = '';
+      ta.style.boxShadow = '';
+    }, 1000);
+    ta.focus();
+  }
+
+  // Enter to generate (Ctrl+Enter)
+  document.getElementById('input-text').addEventListener('keydown', function(e) {
+    if ((e.ctrlKey || e.metaKey) && e.key === 'Enter') generate();
+  });
+</script>
+</body>
+</html>
